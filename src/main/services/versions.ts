@@ -91,11 +91,17 @@ export const versionsService = {
           const data = await getJson<{ versions: string[] }>(
             'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge'
           )
-          // NeoForge versions look like "21.1.62" where "21.1" maps to MC 1.21.1.
-          const [, major = '', minor = ''] = /^1\.(\d+)(?:\.(\d+))?/.exec(gameVersion) ?? []
-          const prefix = `${major}.${minor || '0'}.`
+          // Old scheme: MC 1.21.1 -> NeoForge "21.1.62" (drop the leading "1.").
+          // Year scheme: MC 26.4 -> "26.4.0.12-beta", MC 26.1.1 -> "26.1.1.5".
+          const legacy = /^1\.(\d+)(?:\.(\d+))?$/.exec(gameVersion)
+          const modern = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(gameVersion)
+          let prefix: string
+          if (legacy) prefix = `${legacy[1]}.${legacy[2] || '0'}.`
+          else if (modern) prefix = `${modern[1]}.${modern[2]}.${modern[3] || '0'}.`
+          else return [] // snapshots etc.
           return data.versions
-            .filter((v) => v.startsWith(prefix))
+            // "+snapshot"/"+pre" builds target snapshots, not this release.
+            .filter((v) => v.startsWith(prefix) && !v.includes('+'))
             .map((version) => ({ version, stable: !version.includes('beta') }))
             .reverse()
         })
